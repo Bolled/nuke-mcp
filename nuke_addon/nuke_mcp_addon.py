@@ -739,7 +739,7 @@ class NukeMCPServer:
         self._server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._server_sock.settimeout(1.0)
         self._server_sock.bind(("127.0.0.1", self.port))
-        self._server_sock.listen(1)
+        self._server_sock.listen(5)
         self._emit_log(f"Listening on port {self.port}")
 
         while self._running:
@@ -751,14 +751,28 @@ class NukeMCPServer:
                 break
 
             self._emit_log(f"Client connected from {addr[0]}:{addr[1]}")
+            # Each client gets its own thread, so several MCP sessions
+            # (desktop chat, cloud chat, Claude Code) can connect at once.
+            threading.Thread(
+                target=self._client_thread, args=(client,), daemon=True
+            ).start()
+
+    def _client_thread(self, client):
+        try:
             self._handle_client(client)
-            self._emit_log("Client disconnected")
+        except Exception as e:  # keep the accept loop alive
+            self._emit_log("Client error: %s" % e)
+            try:
+                client.close()
+            except OSError:
+                pass
+        self._emit_log("Client disconnected")
 
     def _run_in_nuke(self, func, *args):
         """Call func in Nuke's main thread (GUI) or via queue (headless)."""
         nuke = _get_nuke()
         if nuke.GUI:
-            return nuke.executeInMainThread(func, args=args)
+            return nuke.executeInMainThreadWithResult(func, args=args)
         if self._main_queue is not None:
             result_q = queue.Queue()
             self._main_queue.put((func, args, result_q))
