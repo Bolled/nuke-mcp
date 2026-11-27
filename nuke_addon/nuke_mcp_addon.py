@@ -81,6 +81,16 @@ def _handle_ping(params: dict) -> dict:
     return {"status": "ok", "result": "pong"}
 
 
+def _format_str(fmt) -> str:
+    """Human-readable format, e.g. 'HD_1080 1920x1080'."""
+    try:
+        size = "%dx%d" % (fmt.width(), fmt.height())
+        name = fmt.name() or ""
+        return ("%s %s" % (name, size)).strip()
+    except Exception:
+        return str(fmt)
+
+
 def _handle_get_script_info(params: dict) -> dict:
     nuke = _get_nuke()
     root = nuke.root()
@@ -90,7 +100,7 @@ def _handle_get_script_info(params: dict) -> dict:
             "name": root.name(),
             "frame_range": [root["first_frame"].value(), root["last_frame"].value()],
             "fps": root["fps"].value(),
-            "format": str(root.format()),
+            "format": _format_str(root.format()),
             "colorspace": root["colorManagement"].value(),
             "node_count": len(nuke.allNodes()),
         },

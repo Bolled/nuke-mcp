@@ -56,6 +56,7 @@ class NukeConnection:
                 self.sock.settimeout(10.0)
                 self.sock.connect((self.host, self.port))
                 self._buffer = b""
+                self._response_queue = queue.Queue()
                 self.handshake = self._read_message()
                 log.info(
                     "Connected to Nuke %s (%s) at %s:%d",
@@ -89,7 +90,15 @@ class NukeConnection:
     def send(self, command: dict, timeout: float = 10.0) -> dict:
         """Send a JSON command and return the JSON response."""
         if not self.sock:
-            raise NukeConnectionError("Not connected to Nuke addon")
+            # Lazy (re)connect: Nuke may have been started after the MCP server,
+            # or restarted since the last command.
+            try:
+                self.connect(retries=1)
+            except NukeConnectionError:
+                raise NukeConnectionError(
+                    "Not connected to Nuke addon. Open Nuke and run "
+                    "MCP > Start NukeMCP, then try again."
+                ) from None
 
         msg = json.dumps(command) + "\n"
         try:

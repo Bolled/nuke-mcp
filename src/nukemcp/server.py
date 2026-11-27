@@ -41,6 +41,8 @@ def build_server(
     mock: bool = False,
     mock_version: str = "17.0v1",
     mock_variant: str = "NukeX",
+    fallback_version: str = "13.0v1",
+    fallback_variant: str = "NukeX",
 ) -> FastMCP:
     """Build and configure the FastMCP server.
 
@@ -58,14 +60,22 @@ def build_server(
     conn = NukeConnection(host, port)
 
     try:
-        handshake = conn.connect()
+        handshake = conn.connect(retries=2)
     except Exception:
         if mock_server:
             mock_server.stop()
-        raise
+            raise
+        # Nuke not running yet: start anyway and connect on the first command.
+        handshake = {"nuke_version": fallback_version, "variant": fallback_variant}
+        log.warning(
+            "Nuke addon not reachable yet - starting without it (assuming %s %s). "
+            "Will connect on the first command.",
+            fallback_variant,
+            fallback_version,
+        )
 
     version = parse_version(handshake)
-    log.info("Connected to %s", version)
+    log.info("Using %s", version)
 
     mcp = FastMCP(
         "NukeMCP",
@@ -140,6 +150,10 @@ def main():
     parser.add_argument("--headless", action="store_true", help="Launch Nuke in headless mode before connecting")
     parser.add_argument("--nuke-path", help="Path to Nuke executable (for --headless)")
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
+    parser.add_argument("--fallback-version", default="13.0v1",
+                        help="Nuke version to assume when Nuke is not running at startup")
+    parser.add_argument("--fallback-variant", default="NukeX",
+                        help="Nuke variant to assume when Nuke is not running at startup")
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -174,5 +188,7 @@ def main():
         mock=args.mock,
         mock_version=args.mock_version,
         mock_variant=args.mock_variant,
+        fallback_version=args.fallback_version,
+        fallback_variant=args.fallback_variant,
     )
     mcp.run()
