@@ -211,3 +211,6 @@ docs/nuke_api/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# local pipeline tests
+pipeline/_test/
